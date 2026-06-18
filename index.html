@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>断食時間トラッカー（16:8 等）</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif; }
+  :focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+</style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen">
+<header class="border-b border-slate-700 px-6 py-4">
+  <h1 class="text-2xl font-bold text-violet-400">断食時間トラッカー（16:8 等）</h1>
+  <p class="text-sm text-slate-400">プリセット5種 + 30日履歴 + 達成率 + 連続 streak</p>
+</header>
+
+<div class="mx-4 mt-3 px-4 py-2 bg-rose-950 border-2 border-rose-600 rounded text-rose-100 font-bold text-sm" role="alert">
+  ⚠ 本ツールは医学助言ではありません。糖尿病・妊娠中・授乳中・未成年・摂食障害歴のある方は医師に必ず相談してください。体調不良時は中止してください。娯楽・記録用途のみ。
+</div>
+
+<main class="max-w-5xl mx-auto px-4 py-4 space-y-5">
+
+  <!-- プリセット選択 -->
+  <section class="bg-slate-800 rounded-lg border border-slate-700 p-4">
+    <h2 class="font-semibold mb-3 text-violet-300">プリセット（目標断食時間）</h2>
+    <div class="flex flex-wrap gap-2" id="preset-buttons" role="group" aria-label="プリセット選択"></div>
+    <p class="text-xs text-slate-500 mt-2">現在の目標: <span id="goal-display" class="text-violet-300 font-bold">16時間</span></p>
+  </section>
+
+  <!-- 現在ステータス -->
+  <section class="bg-slate-800 rounded-lg border border-slate-700 p-4">
+    <h2 class="font-semibold mb-3 text-violet-300">現在のステータス</h2>
+    <div id="active-box" class="text-sm"></div>
+    <div class="flex flex-wrap gap-2 mt-3">
+      <button id="btn-start-now" class="bg-violet-600 hover:bg-violet-500 text-sm rounded px-3 py-1.5" aria-label="今すぐ開始">今すぐ断食開始</button>
+      <button id="btn-stop-now" class="bg-emerald-600 hover:bg-emerald-500 text-sm rounded px-3 py-1.5" aria-label="今すぐ終了">今すぐ断食終了</button>
+    </div>
+  </section>
+
+  <!-- 手動記録 -->
+  <section class="bg-slate-800 rounded-lg border border-slate-700 p-4">
+    <h2 class="font-semibold mb-3 text-violet-300">手動記録</h2>
+    <form id="add-form" class="grid grid-cols-1 md:grid-cols-5 gap-3" autocomplete="off">
+      <div>
+        <label for="i-start" class="text-xs text-slate-400 block mb-1">開始</label>
+        <input id="i-start" type="datetime-local" required class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm" aria-label="開始">
+      </div>
+      <div>
+        <label for="i-end" class="text-xs text-slate-400 block mb-1">終了</label>
+        <input id="i-end" type="datetime-local" required class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm" aria-label="終了">
+      </div>
+      <div>
+        <label for="i-goal" class="text-xs text-slate-400 block mb-1">目標 時間</label>
+        <input id="i-goal" type="number" min="1" max="48" step="0.5" value="16" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm" aria-label="目標時間">
+      </div>
+      <div>
+        <label for="i-memo" class="text-xs text-slate-400 block mb-1">メモ</label>
+        <input id="i-memo" type="text" maxlength="60" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-sm" aria-label="メモ">
+      </div>
+      <div class="flex items-end">
+        <button type="submit" class="w-full bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold rounded px-3 py-1.5" aria-label="記録追加">追加</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- 集計 -->
+  <section class="grid grid-cols-2 md:grid-cols-4 gap-3">
+    <div class="bg-slate-800 rounded-lg border border-slate-700 p-3">
+      <p class="text-xs text-slate-400">総記録</p>
+      <p id="s-total" class="text-lg font-bold text-violet-300">0 件</p>
+    </div>
+    <div class="bg-slate-800 rounded-lg border border-slate-700 p-3">
+      <p class="text-xs text-slate-400">達成率</p>
+      <p id="s-rate" class="text-lg font-bold text-violet-300">0%</p>
+    </div>
+    <div class="bg-slate-800 rounded-lg border border-slate-700 p-3">
+      <p class="text-xs text-slate-400">連続達成 streak</p>
+      <p id="s-streak" class="text-lg font-bold text-violet-300">0 日</p>
+    </div>
+    <div class="bg-slate-800 rounded-lg border border-slate-700 p-3">
+      <p class="text-xs text-slate-400">平均 断食時間</p>
+      <p id="s-avg" class="text-lg font-bold text-violet-300">— h</p>
+    </div>
+  </section>
+
+  <!-- 30日ヒートマップ -->
+  <section class="bg-slate-800 rounded-lg border border-slate-700 p-4">
+    <h2 class="font-semibold mb-3 text-violet-300">30日 達成ヒートマップ</h2>
+    <div id="heat" class="grid grid-cols-10 gap-1"></div>
+    <p class="text-xs text-slate-500 mt-2">緑=目標達成 / 橙=部分達成 / グレー=記録なし</p>
+  </section>
+
+  <!-- 一覧 -->
+  <section class="bg-slate-800 rounded-lg border border-slate-700 p-4">
+    <div class="flex flex-wrap items-center justify-between mb-3 gap-2">
+      <h2 class="font-semibold text-violet-300">記録履歴</h2>
+      <div class="flex gap-2">
+        <button id="btn-csv" class="bg-slate-700 hover:bg-slate-600 text-xs rounded px-3 py-1.5" aria-label="CSV出力">CSV 出力</button>
+        <button id="btn-clear" class="bg-rose-700 hover:bg-rose-600 text-xs rounded px-3 py-1.5" aria-label="全削除">全削除</button>
+      </div>
+    </div>
+    <div id="list" class="space-y-1 max-h-80 overflow-y-auto text-sm" aria-live="polite"></div>
+  </section>
+
+</main>
+
+<footer class="px-6 py-3 text-xs text-slate-500 border-t border-slate-700 mt-4">
+  静的 SPA・Tailwind CDN のみ・外部送信ゼロ・localStorage 永続化
+</footer>
+
+<script>
+'use strict';
+(function(){
+  const KEY_LOG = 'app719-log';
+  const KEY_GOAL = 'app719-goal';
+  const KEY_ACTIVE = 'app719-active';
+  const $ = id => document.getElementById(id);
+
+  const PRESETS = [
+    { label: '16:8 (16h断食)', goal: 16 },
+    { label: '14:10 (14h断食)', goal: 14 },
+    { label: '18:6 (18h断食)', goal: 18 },
+    { label: '20:4 (20h断食)', goal: 20 },
+    { label: 'OMAD (23h断食)', goal: 23 }
+  ];
+
+  function loadLog(){ try { return JSON.parse(localStorage.getItem(KEY_LOG) || '[]'); } catch(e){ return []; } }
+  function saveLog(arr){ localStorage.setItem(KEY_LOG, JSON.stringify(arr)); }
+  function loadGoal(){ const v = parseFloat(localStorage.getItem(KEY_GOAL) || '16'); return v > 0 ? v : 16; }
+  function saveGoal(v){ localStorage.setItem(KEY_GOAL, String(v)); }
+  function loadActive(){ try { return JSON.parse(localStorage.getItem(KEY_ACTIVE) || 'null'); } catch(e){ return null; } }
+  function saveActive(v){ if (v === null) localStorage.removeItem(KEY_ACTIVE); else localStorage.setItem(KEY_ACTIVE, JSON.stringify(v)); }
+  function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]); }
+  function fmtDt(d){
+    const z = (n) => String(n).padStart(2,'0');
+    return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;
+  }
+  function nowDtLocal(){
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 16);
+  }
+  function todayISO(){
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 10);
+  }
+
+  // プリセットボタン
+  function renderPresets(){
+    const box = $('preset-buttons');
+    box.innerHTML = '';
+    const cur = loadGoal();
+    PRESETS.forEach(p => {
+      const b = document.createElement('button');
+      const active = Math.abs(cur - p.goal) < 0.1;
+      b.className = `text-xs rounded px-3 py-1.5 ${active ? 'bg-violet-500 text-white' : 'bg-slate-700 hover:bg-slate-600 text-slate-200'}`;
+      b.textContent = p.label;
+      b.setAttribute('aria-label', p.label);
+      b.addEventListener('click', () => {
+        saveGoal(p.goal);
+        $('i-goal').value = p.goal;
+        renderPresets();
+        $('goal-display').textContent = p.goal + '時間';
+      });
+      box.appendChild(b);
+    });
+    $('goal-display').textContent = cur + '時間';
+    $('i-goal').value = cur;
+  }
+
+  // 開始/終了
+  $('btn-start-now').addEventListener('click', () => {
+    const a = loadActive();
+    if (a){ alert('既に断食中です。先に終了してください。'); return; }
+    saveActive({ start: Date.now(), goal: loadGoal() });
+    render();
+  });
+  $('btn-stop-now').addEventListener('click', () => {
+    const a = loadActive();
+    if (!a){ alert('断食中の記録がありません。手動記録から追加してください。'); return; }
+    const end = Date.now();
+    const hours = (end - a.start) / 3600000;
+    const log = loadLog();
+    log.push({
+      id: Date.now() + '-' + Math.random().toString(36).slice(2,8),
+      start: a.start,
+      end: end,
+      goal: a.goal,
+      hours: hours,
+      memo: ''
+    });
+    saveLog(log);
+    saveActive(null);
+    render();
+  });
+
+  // 手動
+  $('i-start').value = nowDtLocal();
+  $('i-end').value = nowDtLocal();
+  $('add-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const s = new Date($('i-start').value).getTime();
+    const en = new Date($('i-end').value).getTime();
+    const g = parseFloat($('i-goal').value);
+    if (!(s>0 && en>0 && en>s && g>0)){ alert('終了は開始より後・目標は正の数'); return; }
+    const log = loadLog();
+    log.push({
+      id: Date.now() + '-' + Math.random().toString(36).slice(2,8),
+      start: s,
+      end: en,
+      goal: g,
+      hours: (en - s) / 3600000,
+      memo: $('i-memo').value.trim()
+    });
+    saveLog(log);
+    $('i-memo').value = '';
+    render();
+  });
+
+  $('btn-csv').addEventListener('click', () => {
+    const log = loadLog();
+    const rows = [['start','end','goal_h','actual_h','achieved','memo']];
+    log.sort((a,b) => a.start - b.start).forEach(e => {
+      rows.push([
+        new Date(e.start).toISOString(),
+        new Date(e.end).toISOString(),
+        e.goal.toFixed(2),
+        e.hours.toFixed(2),
+        e.hours >= e.goal ? '1' : '0',
+        (e.memo||'').replace(/[",\n]/g, ' ')
+      ]);
+    });
+    const csv = rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `fasting-${todayISO()}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  $('btn-clear').addEventListener('click', () => {
+    if (!confirm('全記録を削除しますか？')) return;
+    saveLog([]);
+    saveActive(null);
+    render();
+  });
+
+  function dayOf(ts){
+    const d = new Date(ts);
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 10);
+  }
+
+  function render(){
+    const log = loadLog();
+    const goal = loadGoal();
+    const active = loadActive();
+
+    // active box
+    const ab = $('active-box');
+    if (active){
+      const elapsed = (Date.now() - active.start) / 3600000;
+      const pct = Math.min(100, Math.round(elapsed / active.goal * 100));
+      ab.innerHTML = `
+        <p>断食中: 開始 <span class="text-violet-300 font-mono">${escapeHtml(fmtDt(new Date(active.start)))}</span></p>
+        <p>経過: <span class="font-bold text-violet-300">${elapsed.toFixed(2)} 時間</span> / 目標 ${active.goal} 時間（${pct}%）</p>
+        <div class="w-full bg-slate-900 rounded h-2 mt-2"><div class="bg-violet-500 h-2 rounded" style="width:${pct}%"></div></div>`;
+    } else {
+      ab.innerHTML = '<p class="text-slate-400">断食中ではありません</p>';
+    }
+
+    // 集計
+    $('s-total').textContent = log.length + ' 件';
+    const achieved = log.filter(e => e.hours >= e.goal).length;
+    $('s-rate').textContent = log.length ? Math.round(achieved / log.length * 100) + '%' : '0%';
+    $('s-avg').textContent = log.length ? (log.reduce((a,e) => a + e.hours, 0) / log.length).toFixed(1) + ' h' : '— h';
+
+    // streak: 当日終了の記録から遡って goal達成連続
+    const dayMap = {};
+    log.forEach(e => {
+      const k = dayOf(e.end);
+      if (!dayMap[k] || dayMap[k].hours < e.hours) dayMap[k] = e;
+    });
+    let streak = 0;
+    for (let i=0; i<365; i++){
+      const d = new Date(); d.setDate(d.getDate() - i);
+      d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+      const iso = d.toISOString().slice(0,10);
+      const e = dayMap[iso];
+      if (e && e.hours >= e.goal) streak++;
+      else if (i === 0) continue;
+      else break;
+    }
+    $('s-streak').textContent = streak + ' 日';
+
+    // ヒートマップ 30日
+    const heat = $('heat');
+    heat.innerHTML = '';
+    for (let i=29; i>=0; i--){
+      const d = new Date(); d.setDate(d.getDate() - i);
+      d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+      const iso = d.toISOString().slice(0,10);
+      const e = dayMap[iso];
+      const cell = document.createElement('div');
+      cell.className = 'aspect-square rounded text-[10px] flex flex-col items-center justify-center';
+      cell.setAttribute('title', iso + (e ? ` ${e.hours.toFixed(1)}h / ${e.goal}h` : ' 記録なし'));
+      if (!e){
+        cell.classList.add('bg-slate-800', 'text-slate-600');
+        cell.textContent = iso.slice(8);
+      } else if (e.hours >= e.goal){
+        cell.classList.add('bg-emerald-600', 'text-white');
+        cell.innerHTML = `<span>${iso.slice(8)}</span><span class="text-[9px]">${e.hours.toFixed(1)}h</span>`;
+      } else {
+        cell.classList.add('bg-amber-700', 'text-white');
+        cell.innerHTML = `<span>${iso.slice(8)}</span><span class="text-[9px]">${e.hours.toFixed(1)}h</span>`;
+      }
+      heat.appendChild(cell);
+    }
+
+    // 一覧
+    const list = $('list');
+    list.innerHTML = '';
+    if (log.length === 0){
+      list.innerHTML = '<p class="text-slate-500">記録なし</p>';
+      return;
+    }
+    [...log].sort((a,b) => b.end - a.end).slice(0, 200).forEach(e => {
+      const row = document.createElement('div');
+      row.className = 'flex items-center justify-between bg-slate-900 border border-slate-700 rounded px-2 py-1.5';
+      const ok = e.hours >= e.goal;
+      row.innerHTML = `<span class="text-xs"><span class="text-slate-400">${escapeHtml(fmtDt(new Date(e.start)))}</span> → <span class="text-slate-400">${escapeHtml(fmtDt(new Date(e.end)))}</span> <span class="font-bold ${ok?'text-emerald-300':'text-amber-300'}">${e.hours.toFixed(2)}h / ${e.goal}h ${ok?'✓':''}</span> <span class="text-slate-300">${escapeHtml(e.memo||'')}</span></span>`;
+      const btn = document.createElement('button');
+      btn.className = 'text-xs text-rose-400 hover:text-rose-300 ml-2';
+      btn.setAttribute('aria-label', '削除');
+      btn.textContent = '削除';
+      btn.addEventListener('click', () => {
+        const cur = loadLog().filter(x => x.id !== e.id);
+        saveLog(cur);
+        render();
+      });
+      row.appendChild(btn);
+      list.appendChild(row);
+    });
+  }
+
+  renderPresets();
+  render();
+  setInterval(() => { if (loadActive()) render(); }, 60000); // 進行中は1分毎に更新
+})();
+</script>
+</body>
+</html>
